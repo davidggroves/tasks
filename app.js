@@ -37,7 +37,7 @@
   let travelTag = 'Japan';
   let travelItems = [];
   let travelSummaries = []; // pre-authored, read-only daily travel overviews
-  let travelFocus = 'upcoming';
+  let travelFocus = 'all';
   let travelMode = 'next';
   let travelDate = ''; // yyyy-mm-dd, date selection persisted on this device
   let domainFirst = 'Work';
@@ -87,8 +87,8 @@
       <div id="board-controls" style="display:none"><button id="board-tracked" class="active">Tracked Only</button><button id="board-all">All Categories</button></div>
       <div id="travel-controls" style="display:none">
         <div class="travel-toolbar"><label for="travel-tag">List</label><select id="travel-tag"></select><button id="travel-view-next" class="travel-view-btn active">Next Up</button><button id="travel-view-daily" class="travel-view-btn">Daily Overview</button></div>
-        <div id="travel-day-controls" class="travel-toolbar" style="display:none"><button id="travel-day-prev" title="Previous planned day">◀</button><input id="travel-day-date" type="date" aria-label="Travel overview date"><button id="travel-day-next" title="Next planned day">▶</button><button id="travel-day-today">Trip today</button></div>
-        <div id="travel-next-controls" class="travel-toolbar"><button id="travel-focus">Show completed</button></div>
+        <div id="travel-day-controls" class="travel-toolbar"><button id="travel-day-prev" title="Previous planned day">◀</button><input id="travel-day-date" type="date" aria-label="Scroll to travel date"><button id="travel-day-next" title="Next planned day">▶</button><button id="travel-day-today">Trip today</button></div>
+        
       </div>
        <div id="tasks"></div>
       <div id="task-modal"><div class="modal-box"><div class="modal-title" id="task-modal-title"></div><div class="detail-meta" id="task-modal-meta"></div><div class="detail-section"><div class="detail-label">Notes</div><textarea id="task-modal-notes" placeholder="Add task details…"></textarea></div><div class="detail-actions"><button id="task-notes-save" class="primary">Save notes</button><button id="task-modal-close" class="secondary">Close</button></div></div></div>`;
@@ -201,7 +201,16 @@
     const dates=travelTripDates(all);
     return dates.includes(now)?now:(dates.find(d=>d>=now)||dates[dates.length-1]||now);
   }
-  function setTravelDate(date){travelDate=date;saveView();render();}
+  function scrollToTravelDate(date){
+    const target=document.getElementById('travel-day-'+date);
+    if(target)target.scrollIntoView({behavior:'auto',block:'start'});
+  }
+  function setTravelDate(date){
+    travelDate=date;
+    saveView();
+    // Keep the complete itinerary in the DOM; selecting a date only moves the viewport.
+    scrollToTravelDate(date);
+  }
   function travelStep(dateDirection){
     const all=travelItems.length?travelItems:travelCache(),dates=travelTripDates(all);
     if(!dates.length)return;
@@ -220,40 +229,41 @@
     for(const tag of tags){const op=document.createElement('option');op.value=tag;op.textContent=tag;picker.appendChild(op);}picker.value=travelTag;
     document.getElementById('travel-view-next').classList.toggle('active',travelMode==='next');
     document.getElementById('travel-view-daily').classList.toggle('active',travelMode==='daily');
-    document.getElementById('travel-day-controls').style.display=travelMode==='daily'?'flex':'none';
-    document.getElementById('travel-next-controls').style.display=travelMode==='next'?'flex':'none';
-    document.getElementById('travel-focus').textContent=travelFocus==='upcoming'?'Show completed':'Hide completed';
-    let list=all.filter(x=>x.tag===travelTag).sort((a,b)=>a.date.localeCompare(b.date)||a.order-b.order||a.start.localeCompare(b.start));
-    if(travelMode==='daily'){
-      if(!travelDate||!travelTripDates(all).includes(travelDate))travelDate=tripToday(all);
-      document.getElementById('travel-day-date').value=travelDate;
-      list=list.filter(x=>x.date===travelDate);
-      const daily=findDailySummary(travelTag,travelDate);
-      if(daily){
-        const panel=document.createElement('section');panel.className='daily-overview-card';panel.setAttribute('aria-label','Daily travel summary');
-        const eyebrow=document.createElement('div');eyebrow.className='daily-overview-eyebrow';eyebrow.textContent='The day ahead';panel.appendChild(eyebrow);
-        const heading=document.createElement('h2');heading.className='daily-overview-title';heading.textContent=daily.title;panel.appendChild(heading);
-        const narrative=document.createElement('p');narrative.className='daily-overview-text';narrative.textContent=daily.overview;panel.appendChild(narrative);
-        if(daily.watchouts){const watch=document.createElement('div');watch.className='daily-overview-watch';
-          const label=document.createElement('strong');label.textContent='Keep in mind: ';watch.appendChild(label);
-          watch.appendChild(document.createTextNode(daily.watchouts));panel.appendChild(watch);}
-        container.appendChild(panel);
-      }else{
-        const empty=document.createElement('div');empty.className='daily-overview-empty';
-        empty.textContent='No daily narrative saved for this date yet. The planned steps are below.';container.appendChild(empty);
-      }
-      const summary=document.createElement('div');summary.className='travel-summary';
-      const done=list.filter(x=>x.status==='Done').length,skipped=list.filter(x=>x.status==='Skipped').length;
-      summary.textContent=`${list.length} planned · ${done} marked done · ${skipped} skipped · ${Math.max(0,list.length-done-skipped)} open`;
-      container.appendChild(summary);
-      const h=document.createElement('div');h.className='daily-overview-subheading';h.textContent='Today’s itinerary';container.appendChild(h);
-    }else if(travelFocus==='upcoming'){
-      list=list.filter(x=>x.status!=='Done'&&x.status!=='Skipped').slice(0,8);
-    }
-    if(!list.length){container.insertAdjacentHTML('beforeend','<p class="empty">No steps defined for this day or list.</p>');return;}
+    document.getElementById('travel-day-controls').style.display='flex';
+    const dates=travelTripDates(all);
+    if(dates.length&&(!travelDate||!dates.includes(travelDate)))travelDate=tripToday(all);
+    const dayPicker=document.getElementById('travel-day-date');
+    dayPicker.value=travelDate;
+    if(dates.length){dayPicker.min=dates[0];dayPicker.max=dates[dates.length-1];}
+    let list=all.filter(x=>x.tag===travelTag).sort((a,b)=>a.date.localeCompare(b.date)||(a.start||'99:99').localeCompare(b.start||'99:99')||a.order-b.order);
+    // Both modes render every day. Daily Overview adds one narrative above each day's steps.
+    if(!list.length){container.insertAdjacentHTML('beforeend','<p class="empty">No steps defined for this list.</p>');return;}
     let lastDay='';
     for(const item of list){
-      if(item.date!==lastDay){const h=document.createElement('div');h.className='travel-day';h.textContent=new Date(item.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',year:'numeric'});container.appendChild(h);lastDay=item.date;}
+      if(item.date!==lastDay){
+        const h=document.createElement('h2');h.className='travel-day';h.id='travel-day-'+item.date;
+        h.style.scrollMarginTop='14px';
+        h.textContent=new Date(item.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',year:'numeric'});
+        container.appendChild(h);lastDay=item.date;
+        if(travelMode==='daily'){
+          const daily=findDailySummary(travelTag,item.date);
+          if(daily){
+            const panel=document.createElement('section');panel.className='daily-overview-card';panel.setAttribute('aria-label','Daily travel summary');
+            const eyebrow=document.createElement('div');eyebrow.className='daily-overview-eyebrow';eyebrow.textContent='The day ahead';panel.appendChild(eyebrow);
+            const heading=document.createElement('h3');heading.className='daily-overview-title';heading.textContent=daily.title;panel.appendChild(heading);
+            const narrative=document.createElement('p');narrative.className='daily-overview-text';narrative.textContent=daily.overview;panel.appendChild(narrative);
+            if(daily.watchouts){const watch=document.createElement('div');watch.className='daily-overview-watch';
+              const label=document.createElement('strong');label.textContent='Keep in mind: ';watch.appendChild(label);
+              watch.appendChild(document.createTextNode(daily.watchouts));panel.appendChild(watch);}
+            container.appendChild(panel);
+          }
+          const dayList=list.filter(x=>x.date===item.date);
+          const done=dayList.filter(x=>x.status==='Done').length,skipped=dayList.filter(x=>x.status==='Skipped').length;
+          const summary=document.createElement('div');summary.className='travel-summary';
+          summary.textContent=`${dayList.length} planned · ${done} marked done · ${skipped} skipped · ${Math.max(0,dayList.length-done-skipped)} open`;
+          container.appendChild(summary);
+        }
+      }
       const state=travelClass(item),card=document.createElement('div');card.className=`travel-card ${state} ${item.status==='Skipped'?'skipped':''}`;
       const cb=document.createElement('input');cb.type='checkbox';cb.checked=item.status==='Done';cb.setAttribute('aria-label','Mark '+item.title+' complete');cb.addEventListener('change',()=>travelStatus(item,cb.checked?'Done':'Upcoming'));card.appendChild(cb);
       const content=document.createElement('div');content.style.flex='1';
@@ -416,7 +426,7 @@
 
   function setTab(tab){activeTab=tab;for(const id of ['tasks','board','travel'])document.getElementById('tab-'+id).classList.toggle('active',tab===id);document.getElementById('sort-controls').style.display=tab==='tasks'?'flex':'none';document.getElementById('board-controls').style.display=tab==='board'?'flex':'none';document.getElementById('travel-controls').style.display=tab==='travel'?'flex':'none';saveView();render();}
 
-  function bindEvents(){document.getElementById('connect-btn').addEventListener('click',connect);document.getElementById('tab-tasks').addEventListener('click',()=>setTab('tasks'));document.getElementById('tab-board').addEventListener('click',()=>setTab('board'));document.getElementById('tab-travel').addEventListener('click',()=>setTab('travel'));document.getElementById('travel-tag').addEventListener('change',e=>{travelTag=e.target.value;travelDate='';saveView();render();});document.getElementById('travel-view-next').addEventListener('click',()=>{travelMode='next';saveView();render();});document.getElementById('travel-view-daily').addEventListener('click',()=>{travelMode='daily';saveView();render();});document.getElementById('travel-day-date').addEventListener('change',e=>setTravelDate(e.target.value));document.getElementById('travel-day-prev').addEventListener('click',()=>travelStep(-1));document.getElementById('travel-day-next').addEventListener('click',()=>travelStep(1));document.getElementById('travel-day-today').addEventListener('click',()=>setTravelDate(tripToday(travelItems.length?travelItems:travelCache())));document.getElementById('travel-focus').addEventListener('click',()=>{travelFocus=travelFocus==='upcoming'?'all':'upcoming';saveView();render();});document.getElementById('sort-domain').addEventListener('click',()=>{domainFirst=domainFirst==='Work'?'Personal':'Work';document.getElementById('sort-domain').textContent=domainFirst+' first';saveView();render();});['category','priority'].forEach(mode=>document.getElementById('sort-'+mode).addEventListener('click',()=>{sortMode=mode;['category','priority'].forEach(m=>document.getElementById('sort-'+m).classList.toggle('active',m===mode));saveView();render();}));['tracked','all'].forEach(mode=>document.getElementById('board-'+mode).addEventListener('click',()=>{boardMode=mode;['tracked','all'].forEach(m=>document.getElementById('board-'+m).classList.toggle('active',m===mode));saveView();render();}));document.getElementById('task-modal-close').addEventListener('click',closeTaskModal);document.getElementById('task-modal').addEventListener('click',e=>{if(e.target.id==='task-modal')closeTaskModal();});document.getElementById('task-notes-save').addEventListener('click',async()=>{const task=detailTask;if(!task)return;const text=document.getElementById('task-modal-notes').value;const ok=await saveTaskNotes(task,text);if(ok&&detailTask===task)document.getElementById('task-modal-notes').value=task.notes||'';});}
+  function bindEvents(){document.getElementById('connect-btn').addEventListener('click',connect);document.getElementById('tab-tasks').addEventListener('click',()=>setTab('tasks'));document.getElementById('tab-board').addEventListener('click',()=>setTab('board'));document.getElementById('tab-travel').addEventListener('click',()=>setTab('travel'));document.getElementById('travel-tag').addEventListener('change',e=>{travelTag=e.target.value;travelDate='';saveView();render();});document.getElementById('travel-view-next').addEventListener('click',()=>{travelMode='next';saveView();render();});document.getElementById('travel-view-daily').addEventListener('click',()=>{travelMode='daily';saveView();render();});document.getElementById('travel-day-date').addEventListener('change',e=>setTravelDate(e.target.value));document.getElementById('travel-day-prev').addEventListener('click',()=>travelStep(-1));document.getElementById('travel-day-next').addEventListener('click',()=>travelStep(1));document.getElementById('travel-day-today').addEventListener('click',()=>setTravelDate(tripToday(travelItems.length?travelItems:travelCache())));document.getElementById('sort-domain').addEventListener('click',()=>{domainFirst=domainFirst==='Work'?'Personal':'Work';document.getElementById('sort-domain').textContent=domainFirst+' first';saveView();render();});['category','priority'].forEach(mode=>document.getElementById('sort-'+mode).addEventListener('click',()=>{sortMode=mode;['category','priority'].forEach(m=>document.getElementById('sort-'+m).classList.toggle('active',m===mode));saveView();render();}));['tracked','all'].forEach(mode=>document.getElementById('board-'+mode).addEventListener('click',()=>{boardMode=mode;['tracked','all'].forEach(m=>document.getElementById('board-'+m).classList.toggle('active',m===mode));saveView();render();}));document.getElementById('task-modal-close').addEventListener('click',closeTaskModal);document.getElementById('task-modal').addEventListener('click',e=>{if(e.target.id==='task-modal')closeTaskModal();});document.getElementById('task-notes-save').addEventListener('click',async()=>{const task=detailTask;if(!task)return;const text=document.getElementById('task-modal-notes').value;const ok=await saveTaskNotes(task,text);if(ok&&detailTask===task)document.getElementById('task-modal-notes').value=task.notes||'';});}
 
   function boot(){injectShell();if(new Date().getDay()===0||new Date().getDay()===6)domainFirst='Personal';restoreView();document.getElementById('sort-domain').textContent=domainFirst+' first';['category','priority'].forEach(m=>document.getElementById('sort-'+m).classList.toggle('active',m===sortMode));['tracked','all'].forEach(m=>document.getElementById('board-'+m).classList.toggle('active',m===boardMode));for(const id of ['tasks','board','travel'])document.getElementById('tab-'+id).classList.toggle('active',activeTab===id);document.getElementById('sort-controls').style.display=activeTab==='tasks'?'flex':'none';document.getElementById('board-controls').style.display=activeTab==='board'?'flex':'none';document.getElementById('travel-controls').style.display=activeTab==='travel'?'flex':'none';travelItems=travelCache();travelSummaries=travelSummariesCache();tasks=loadCache();const c=loadTaxonomyCache();taxonomy=c.labels||{};taxonomyParent=c.parents||{};board=JSON.parse(localStorage.getItem(BOARD_CACHE_KEY)||'[]');render();bindEvents();if(typeof google==='undefined'||!google.accounts?.oauth2)setStatus('Google sign-in library did not load. Refresh when online.');else initAuth();}
 
