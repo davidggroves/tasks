@@ -31,14 +31,18 @@
   const TRAVEL_PENDING_KEY = `${PREFIX}_travel_pending_writes`;
   const TRAVEL_RANGE = CFG.ranges?.travel || "'Travel Queue'!A:Q";
   const TRAVEL_SUMMARIES_RANGE = CFG.ranges?.travelSummaries || "'Travel Daily Summaries'!A:H";
-  const TRAVEL_LOG_SHEET_ID = 160892902; // Activity log in the canonical Tasks workbook
+  const TRAVEL_LOG_SHEET_ID = 160892902;
+  const TRAVEL_LISTS_RANGE = "'Travel Lists'!A:E"; // Activity log in the canonical Tasks workbook
 
   let activeTab = 'tasks';
   let travelTag = 'Japan';
   let travelItems = [];
+  let travelLists = []; // shared trip-level Active/Archived status
+  let travelArchiveBrowser = false;
   let travelSummaries = []; // pre-authored, read-only daily travel overviews
   let travelFocus = 'all';
-  let travelMode = 'next';
+  let travelShowCompleted = false;
+  let travelDailyOpen = {};
   let travelDate = ''; // yyyy-mm-dd, date selection persisted on this device
   let domainFirst = 'Work';
   let sortMode = 'priority';
@@ -69,13 +73,13 @@
         *{box-sizing:border-box;margin:0;padding:0} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f4f0;color:#1a1a18;padding:1.25rem 1rem 3rem;max-width:640px;margin:0 auto}
         h1{font-size:18px;font-weight:600;margin-bottom:2px}.app-header{display:flex;align-items:center;gap:12px;margin-bottom:2px}.app-image{width:52px;height:52px;object-fit:cover;border-radius:10px;flex-shrink:0}
         #status{font-size:12px;color:#999;margin-bottom:1rem;min-height:16px}#version-tag{font-size:11px;color:#bbb;margin-bottom:4px}#connect-btn{background:var(--app-accent);color:#fff;border:none;border-radius:8px;padding:10px 16px;font-size:14px;font-weight:500;cursor:pointer;margin-bottom:1rem}
-                 .daily-overview-card{border:1px solid #d7e2dc;border-radius:12px;background:#eef5f1;padding:17px 16px 14px;margin:7px 0 14px}.daily-overview-eyebrow{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#4f7a6b;margin-bottom:5px}.daily-overview-title{font-size:20px;font-weight:700;line-height:1.25;margin-bottom:10px}.daily-overview-text{font-size:13.5px;line-height:1.6;white-space:pre-wrap}.daily-overview-watch{font-size:12px;line-height:1.5;margin-top:12px;border-top:1px solid #cbdad0;padding-top:10px}.daily-overview-watch strong{color:#a63c31}.daily-overview-empty{font-size:12px;color:#777;margin:9px 0 13px}.daily-overview-subheading{font-size:12px;font-weight:700;margin:15px 0 6px;color:#555;text-transform:uppercase;letter-spacing:.07em} .travel-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}.travel-toolbar input[type=date]{font:inherit;font-size:13px;min-width:148px;padding:6px 8px;border:1px solid #d0cfc8;border-radius:8px;background:#fff;color:inherit}.travel-view-btn.active{background:var(--app-accent);color:#fff;border-color:var(--app-accent)}.travel-card.skipped{opacity:.48;border-style:dashed}.travel-card.skipped .travel-title{text-decoration:line-through}.travel-outcome{font-size:11px;color:#777;margin-top:5px}.travel-action-row{display:flex;gap:7px;flex-wrap:wrap}.travel-action-row button.skip{border-color:#d0a79f;color:#ac4c3f}.travel-summary{font-size:12px;color:#777;margin:6px 0 12px}.travel-toolbar select,.travel-toolbar button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid #d0cfc8;border-radius:9px;background:#fff;color:inherit}.travel-day{font-size:12px;font-weight:700;margin:18px 0 5px;color:#777}.travel-card{display:flex;gap:11px;align-items:flex-start;background:#fff;border:1px solid #e1dfd8;border-radius:11px;padding:12px;margin:7px 0}.travel-card input{width:21px;height:21px;accent-color:var(--app-accent);flex-shrink:0}.travel-card.done{opacity:.48}.travel-card.done .travel-title{text-decoration:line-through}.travel-card.progress,.travel-card.warning{border-left:4px solid #c73131;background:#fff0ef}.travel-title{font-weight:650;font-size:14px}.travel-when{font-size:12px;color:#777;margin-bottom:4px}.travel-detail{font-size:12px;line-height:1.45;margin-top:7px;white-space:pre-wrap}.travel-link{display:inline-block;margin-top:7px;font-size:12px;color:#097b71}.travel-state{font-size:11px;color:#a22;font-weight:600;margin-top:4px}.travel-card button{background:transparent;border:1px solid #bbb;border-radius:6px;font:inherit;font-size:11px;padding:4px 7px;margin-top:8px;color:inherit}.tab-bar{display:flex;gap:6px;margin-bottom:.75rem}.tab-bar button{font-size:13px;padding:6px 14px;border:1px solid #d0cfc8;border-radius:20px;background:#fff;cursor:pointer;color:#555;font-family:inherit}.tab-bar button.active{background:#1a1a18;color:#fff;border-color:#1a1a18}
+                 .daily-overview-card{border:1px solid #d7e2dc;border-radius:12px;background:#eef5f1;padding:17px 16px 14px;margin:7px 0 14px}.daily-overview-eyebrow{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#4f7a6b;margin-bottom:5px}.daily-overview-title{font-size:20px;font-weight:700;line-height:1.25;margin-bottom:10px}.daily-overview-text{font-size:13.5px;line-height:1.6;white-space:pre-wrap}.daily-overview-watch{font-size:12px;line-height:1.5;margin-top:12px;border-top:1px solid #cbdad0;padding-top:10px}.daily-overview-watch strong{color:#a63c31}.daily-overview-empty{font-size:12px;color:#777;margin:9px 0 13px}.daily-overview-subheading{font-size:12px;font-weight:700;margin:15px 0 6px;color:#555;text-transform:uppercase;letter-spacing:.07em} .travel-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}.travel-toolbar input[type=date]{font:inherit;font-size:13px;min-width:148px;padding:6px 8px;border:1px solid #d0cfc8;border-radius:8px;background:#fff;color:inherit}.travel-view-btn.active{background:var(--app-accent);color:#fff;border-color:var(--app-accent)}.travel-card.skipped{opacity:.48;border-style:dashed}.travel-card.skipped .travel-title{text-decoration:line-through}.travel-outcome{font-size:11px;color:#777;margin-top:5px}.travel-action-row{display:flex;gap:7px;flex-wrap:wrap}.travel-action-row button.skip{border-color:#d0a79f;color:#ac4c3f}.travel-summary{font-size:12px;color:#777;margin:6px 0 12px}.travel-overview-toggle{display:block;width:100%;text-align:left;border:1px solid #d7e2dc;border-radius:9px;padding:10px 12px;margin:6px 0;font:inherit;font-size:13px;font-weight:650;background:transparent;color:inherit;cursor:pointer}.travel-completed-toggle{font-size:12px;display:flex;align-items:center;gap:5px}.travel-completed-toggle input{accent-color:var(--app-accent)}.travel-jump-focus{outline:3px solid var(--app-accent);outline-offset:2px}.travel-toolbar select,.travel-toolbar button{font:inherit;font-size:13px;padding:7px 10px;border:1px solid #d0cfc8;border-radius:9px;background:#fff;color:inherit}.travel-day{font-size:12px;font-weight:700;margin:18px 0 5px;color:#777}.travel-card{display:flex;gap:11px;align-items:flex-start;background:#fff;border:1px solid #e1dfd8;border-radius:11px;padding:12px;margin:7px 0}.travel-card input{width:21px;height:21px;accent-color:var(--app-accent);flex-shrink:0}.travel-card.done{opacity:.48}.travel-card.done .travel-title{text-decoration:line-through}.travel-card.progress,.travel-card.warning{border-left:4px solid #c73131;background:#fff0ef}.travel-title{display:flex;align-items:flex-start;gap:10px;font-weight:700;font-size:18px;line-height:1.35;margin:8px 0 4px}.travel-activity-icon{font-size:24px;line-height:1;flex:0 0 28px;text-align:center;margin-top:1px}.travel-activity-name{flex:1;min-width:0}.travel-when{font-size:21px;line-height:1.2;color:#111;font-weight:750;margin-bottom:6px;font-variant-numeric:tabular-nums}.travel-relative{font-size:13px;font-weight:700;color:#6a4730;margin-bottom:7px}.travel-relative.urgent{color:#b42318}.travel-archive-browser{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 14px}.travel-archive-browser button{padding:8px 11px;border:1px solid #aaa;border-radius:8px;background:transparent;color:inherit}.travel-detail{font-size:12px;line-height:1.45;margin-top:7px;white-space:pre-wrap}.travel-link{display:inline-block;margin-top:7px;font-size:12px;color:#097b71}.travel-state{font-size:11px;color:#a22;font-weight:600;margin-top:4px}.travel-card button{background:transparent;border:1px solid #bbb;border-radius:6px;font:inherit;font-size:11px;padding:4px 7px;margin-top:8px;color:inherit}.tab-bar{display:flex;gap:6px;margin-bottom:.75rem}.tab-bar button{font-size:13px;padding:6px 14px;border:1px solid #d0cfc8;border-radius:20px;background:#fff;cursor:pointer;color:#555;font-family:inherit}.tab-bar button.active{background:#1a1a18;color:#fff;border-color:#1a1a18}
         #sort-controls,#board-controls{display:flex;gap:6px;margin-bottom:1rem;flex-wrap:wrap}#sort-controls button,#board-controls button{font-size:12px;padding:5px 12px;border:1px solid #d0cfc8;border-radius:16px;background:#f0f0ee;cursor:pointer;color:#666;font-family:inherit}#sort-controls button.active,#board-controls button.active{background:var(--app-accent);color:#fff;border-color:var(--app-accent)}
         .group-head{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:#888;margin:1.2rem 0 .4rem;padding-bottom:4px;border-bottom:1.5px solid #d0cfc8}.subhead{font-size:12px;font-weight:600;color:#666;margin:.6rem 0 .15rem 4px}
         .item{display:flex;align-items:flex-start;gap:10px;padding:10px 4px;border-bottom:.5px solid #e8e6df;cursor:pointer}.item input[type=checkbox]{width:18px;height:18px;margin-top:2px;flex-shrink:0;accent-color:var(--app-accent)}.content{flex:1;min-width:0}.label{font-size:14px;font-weight:500}.item.done .label{color:#aaa;text-decoration:line-through}.proj{font-size:11.5px;color:#999;margin-top:2px}.priority-tag{font-weight:600}.due-col{margin-left:auto;font-size:11.5px;color:#999;white-space:nowrap;padding-top:2px;flex-shrink:0}.due-col.overdue{color:#d32f2f;font-weight:700}.today-btn{width:16px;height:16px;border-radius:50%;border:1.5px solid #ccc;margin-top:2px;flex-shrink:0;cursor:pointer;background:transparent}.today-btn.active{background:var(--app-accent);border-color:var(--app-accent)}.note-flag{font-size:12px;margin-left:2px}.empty{font-size:13px;color:#999;padding:2rem 0;text-align:center}
         .board-card{border:1px solid #e0dfd8;border-radius:8px;padding:10px 12px;margin-bottom:8px;border-left:3px solid #ccc}.board-card.priority-high{border-left-color:#c0392b}.board-card.priority-medium{border-left-color:#e67e22}.board-card.priority-low{border-left-color:#ccc}.board-card.untracked{opacity:.6;border-left-color:#ddd}.board-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}.board-code{font-size:10.5px;color:#999}.board-stage{font-size:9px;font-weight:700;text-transform:uppercase;color:#888;background:#f0f0ee;padding:2px 6px;border-radius:3px}.board-name{font-size:14px;font-weight:600;margin-bottom:3px}.board-next{font-size:12.5px;color:#444;margin-bottom:4px}.board-track{position:relative;height:4px;background:#eee;border-radius:2px;margin:6px 0 2px}.board-marker{position:absolute;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--app-accent);transform:translateX(-50%)}.board-date{font-size:10.5px;color:#999;margin-bottom:4px}.board-notes{font-size:11.5px;color:#888;line-height:1.4}
         #task-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);align-items:flex-end;justify-content:center;z-index:50}.modal-box{background:#fff;width:100%;max-width:640px;border-radius:14px 14px 0 0;padding:1rem 1rem 1.25rem;max-height:82%;overflow-y:auto}.modal-title{font-size:16px;font-weight:650;margin-bottom:8px}.detail-meta{font-size:12px;color:#777;margin-bottom:10px}.detail-section{margin-top:10px}.detail-label{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#999;font-weight:700;margin-bottom:4px}.detail-text{font-size:13.5px;line-height:1.45;white-space:pre-wrap;background:#f5f4f0;border-radius:8px;padding:9px 10px}.detail-empty{color:#aaa;font-style:italic}.detail-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap}.detail-actions button{font-size:14px;padding:8px 14px;border-radius:8px;border:none;cursor:pointer;font-family:inherit}.secondary{background:#f0f0ee;color:#555}.primary{background:var(--app-accent);color:#fff;font-weight:500}#task-modal-notes{width:100%;font-family:inherit;font-size:14px;border:1px solid #d0cfc8;border-radius:8px;padding:10px;resize:vertical;min-height:110px;background:#fff;color:inherit}
-                 @media(prefers-color-scheme:dark){.daily-overview-card{background:#1f332b;border-color:#355446}.daily-overview-eyebrow{color:#a2c8b9}.daily-overview-watch{border-top-color:#355446}.daily-overview-subheading{color:#aaa}.travel-card{background:#252523;border-color:#373733}.travel-card.progress,.travel-card.warning{background:#392522;border-left-color:#e16559}.travel-toolbar select,.travel-toolbar button,.travel-toolbar input[type=date]{background:#252523;border-color:#555;color:#eee}.travel-link{color:#90d9d0}body{background:#1c1c1a;color:#e8e6df}.group-head{color:#888;border-bottom-color:#333}.item{border-bottom-color:#2e2e2b}.label{color:#e8e6df}.item.done .label{color:#666}.proj,.subhead{color:#888}.tab-bar button,#sort-controls button,#board-controls button{background:#252523;border-color:#333;color:#999}.tab-bar button.active{background:#e8e6df;color:#1a1a18;border-color:#e8e6df}.board-card{border-color:#333}.board-stage{background:#252523;color:#999}.board-name{color:#e8e6df}.board-next{color:#ccc}.modal-box{background:#1c1c1a}.detail-text,#task-modal-notes{background:#252523;color:#e8e6df;border-color:#333}.secondary{background:#252523;color:#aaa}}
+                 @media(prefers-color-scheme:dark){.daily-overview-card{background:#1f332b;border-color:#355446}.daily-overview-eyebrow{color:#a2c8b9}.daily-overview-watch{border-top-color:#355446}.daily-overview-subheading{color:#aaa}.travel-when{color:#f4f4f1}.travel-card{background:#252523;border-color:#373733}.travel-card.progress,.travel-card.warning{background:#392522;border-left-color:#e16559}.travel-toolbar select,.travel-toolbar button,.travel-toolbar input[type=date]{background:#252523;border-color:#555;color:#eee}.travel-link{color:#90d9d0}body{background:#1c1c1a;color:#e8e6df}.group-head{color:#888;border-bottom-color:#333}.item{border-bottom-color:#2e2e2b}.label{color:#e8e6df}.item.done .label{color:#666}.proj,.subhead{color:#888}.tab-bar button,#sort-controls button,#board-controls button{background:#252523;border-color:#333;color:#999}.tab-bar button.active{background:#e8e6df;color:#1a1a18;border-color:#e8e6df}.board-card{border-color:#333}.board-stage{background:#252523;color:#999}.board-name{color:#e8e6df}.board-next{color:#ccc}.modal-box{background:#1c1c1a}.detail-text,#task-modal-notes{background:#252523;color:#e8e6df;border-color:#333}.secondary{background:#252523;color:#aaa}}
       </style>`);
 
     document.body.innerHTML = `
@@ -86,8 +90,8 @@
       <div id="sort-controls"><button id="sort-domain">Work first</button><button id="sort-category">By Category</button><button id="sort-priority" class="active">By Priority</button></div>
       <div id="board-controls" style="display:none"><button id="board-tracked" class="active">Tracked Only</button><button id="board-all">All Categories</button></div>
       <div id="travel-controls" style="display:none">
-        <div class="travel-toolbar"><label for="travel-tag">List</label><select id="travel-tag"></select><button id="travel-view-next" class="travel-view-btn active">Next Up</button><button id="travel-view-daily" class="travel-view-btn">Daily Overview</button></div>
-        <div id="travel-day-controls" class="travel-toolbar"><button id="travel-day-prev" title="Previous planned day">◀</button><input id="travel-day-date" type="date" aria-label="Scroll to travel date"><button id="travel-day-next" title="Next planned day">▶</button><button id="travel-day-today">Trip today</button></div>
+        <div class="travel-toolbar"><label for="travel-tag">List</label><select id="travel-tag"></select><button id="travel-archive-action">Archive trip</button><button id="travel-view-next">Next Up ↓</button><label class="travel-completed-toggle"><input type="checkbox" id="travel-show-completed"> Show completed</label></div>
+        <div id="travel-archive-browser" style="display:none"></div><div id="travel-day-controls" class="travel-toolbar"><button id="travel-day-prev" title="Previous planned day">◀</button><input id="travel-day-date" type="date" aria-label="Scroll to travel date"><button id="travel-day-next" title="Next planned day">▶</button><button id="travel-day-today">Trip today</button></div>
         
       </div>
        <div id="tasks"></div>
@@ -106,7 +110,7 @@
   function setStatus(msg){ document.getElementById('status').textContent=msg; }
 
   function saveView(){
-    try{localStorage.setItem(VIEW_KEY,JSON.stringify({tab:activeTab,tag:travelTag,domainFirst,sortMode,boardMode,travelFocus,travelMode,travelDate}));}catch(_){}
+    try{localStorage.setItem(VIEW_KEY,JSON.stringify({tab:activeTab,tag:travelTag,domainFirst,sortMode,boardMode,travelFocus,travelShowCompleted,travelDailyOpen,travelDate}));}catch(_){}
   }
   function restoreView(){
     try{const v=JSON.parse(localStorage.getItem(VIEW_KEY)||'{}');
@@ -116,13 +120,98 @@
       if(['priority','category'].includes(v.sortMode))sortMode=v.sortMode;
       if(['tracked','all'].includes(v.boardMode))boardMode=v.boardMode;
       if(['upcoming','all'].includes(v.travelFocus))travelFocus=v.travelFocus;
-      if(['next','daily'].includes(v.travelMode))travelMode=v.travelMode;
+      if(typeof v.travelShowCompleted==='boolean')travelShowCompleted=v.travelShowCompleted;
+      if(v.travelDailyOpen&&typeof v.travelDailyOpen==='object')travelDailyOpen=v.travelDailyOpen;
       if(/^\d{4}-\d{2}-\d{2}$/.test(v.travelDate||''))travelDate=v.travelDate;
     }catch(_){}
   }
   function travelCache(){try{return JSON.parse(localStorage.getItem(TRAVEL_CACHE_KEY)||'[]');}catch(_){return [];}}
   function travelSummariesCache(){try{return JSON.parse(localStorage.getItem(TRAVEL_SUMMARIES_CACHE_KEY)||'[]');}catch(_){return [];}}
   function findDailySummary(tag,date){return (travelSummaries.length?travelSummaries:travelSummariesCache()).find(x=>x.tag===tag&&x.date===date);}
+  function listsCache(){try{return JSON.parse(localStorage.getItem(`${PREFIX}_travel_lists_cache`)||'[]');}catch(_){return [];}}
+  function tripStatus(tag){return travelLists.find(x=>x.tag===tag)?.status||'Active';}
+  async function fetchTravelLists(){
+    if(!accessToken||!navigator.onLine){travelLists=listsCache();render();return;}
+    try{
+      const res=await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${encodeURIComponent(TRAVEL_LISTS_RANGE)}`,{headers:{Authorization:`Bearer ${accessToken}`}});
+      if(!res.ok)throw new Error('HTTP '+res.status);
+      const data=await res.json();travelLists=(data.values||[]).slice(1).map((r,i)=>({row:i+2,tag:r[0]||'',status:r[1]||'Active',start:r[2]||'',end:r[3]||'',archivedAt:r[4]||''})).filter(x=>x.tag);
+      localStorage.setItem(`${PREFIX}_travel_lists_cache`,JSON.stringify(travelLists));
+    }catch(e){travelLists=listsCache();setStatus('Trip list sync failed: '+e.message);}
+    render();
+  }
+  async function changeTripStatus(tag,newStatus){
+    if(!accessToken||!navigator.onLine){setStatus('Connect to Google to archive or restore a trip.');return;}
+    const trip=travelLists.find(x=>x.tag===tag);
+    if(!trip){setStatus('Trip list record missing. Sync again first.');return;}
+    if(newStatus==='Archived'&&!confirm(`Archive ${tag}? It will remain available under Archived trips.`))return;
+    const at=newStatus==='Archived'?new Date().toISOString():'';
+    try{
+      const range=encodeURIComponent(`'Travel Lists'!B${trip.row}:E${trip.row}`);
+      const res=await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SPREADSHEET_ID}/values/${range}?valueInputOption=RAW`,{method:'PUT',headers:{Authorization:`Bearer ${accessToken}`,'Content-Type':'application/json'},body:JSON.stringify({values:[[newStatus,trip.start,trip.end,at]]})});
+      if(!res.ok)throw new Error('HTTP '+res.status);
+      trip.status=newStatus;trip.archivedAt=at;
+      localStorage.setItem(`${PREFIX}_travel_lists_cache`,JSON.stringify(travelLists));
+      if(newStatus==='Archived'){travelArchiveBrowser=false;travelDate='';}
+      else {travelTag=tag;travelArchiveBrowser=false;travelDate='';}
+      saveView();render();setStatus(`${tag} ${newStatus==='Archived'?'archived':'restored'}.`);
+    }catch(e){setStatus('Trip status update failed: '+e.message);}
+  }
+  function renderArchiveBrowser(){
+    const box=document.getElementById('travel-archive-browser');box.innerHTML='';
+    box.style.display=travelArchiveBrowser?'flex':'none';box.className='travel-archive-browser';
+    if(!travelArchiveBrowser)return;
+    const archived=travelLists.filter(x=>x.status==='Archived');
+    if(!archived.length){box.textContent='No archived trips.';return;}
+    for(const t of archived){const b=document.createElement('button');b.textContent=t.tag+' · View';b.addEventListener('click',()=>{travelTag=t.tag;travelArchiveBrowser=false;travelDate='';saveView();render();});box.appendChild(b);}
+  }
+  function zonedEpoch(date,time,tz){
+    if(!date||!time)return null;
+    const wall=Date.parse(`${date}T${time}:00Z`);if(!Number.isFinite(wall))return null;
+    let guess=wall;const fmt=new Intl.DateTimeFormat('en-GB',{timeZone:tz||'UTC',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+    try{for(let i=0;i<3;i++){const parts=Object.fromEntries(fmt.formatToParts(new Date(guess)).map(p=>[p.type,p.value]));const local=Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day),Number(parts.hour),Number(parts.minute),Number(parts.second));guess+=wall-local;}return guess;}catch(_){return wall;}
+  }
+  function relativeTravelTime(item){
+    if(!item.start&&!item.startBy)return 'Time not specified';
+    const ms=zonedEpoch(item.date,item.startBy||item.start,item.tz)-Date.now();
+    const minutes=Math.round(Math.abs(ms)/60000),future=ms>=0;
+    if(minutes<1)return 'Now';
+    if(minutes<60)return future?`In ${minutes} min`:`${minutes} min overdue`;
+    const hours=Math.round(minutes/60);
+    if(minutes<1440)return future?`In ${hours} hr`:`${hours} hr overdue`;
+    const days=Math.round(minutes/1440);
+    return future?`In ${days} day${days===1?'':'s'}`:`${days} day${days===1?'':'s'} ago`;
+  }
+  function travelActivityIcon(item){
+    const category=(item.category||'').toLowerCase();
+    const title=(item.title||'').toLowerCase();
+    // Honor the structured category first; use title terms only as a fallback.
+    const mappings=[
+      [/flight|airplane|airport departure|airport arrival/, '✈️'],
+      [/train|rail|shinkansen|subway|metro/, '🚆'],
+      [/bus|shuttle|coach/, '🚌'],
+      [/transfer|transport|taxi|ride|uber|drive|car/, '🚕'],
+      [/meal|dinner|lunch|breakfast|restaurant|food|coffee/, '🍽️'],
+      [/hotel|lodging|accommodation|check.?in|check.?out/, '🏨'],
+      [/ski|snowboard/, '🎿'],
+      [/hike|walk|trail/, '🥾'],
+      [/activity|sightsee|visit|tour|museum|temple|attraction/, '📍'],
+      [/ticket|reservation|booking/, '🎟️'],
+      [/reminder|prepare|pack|checklist|task/, '📋'],
+      [/ferry|boat|ship/, '⛴️'],
+      [/shopping|buy|purchase/, '🛍️']
+    ];
+    for(const [pattern,icon] of mappings){if(pattern.test(category))return icon;}
+    for(const [pattern,icon] of mappings){if(pattern.test(title))return icon;}
+    return '📌';
+  }
+
+  function formatTravelDateTime(item){
+    const day=new Date(item.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+    const fmt=t=>t?new Date('2000-01-01T'+t+':00').toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
+    const start=fmt(item.start),end=fmt(item.end);
+    return `${day} · ${start||'Time TBD'}${end?' – '+end:''}`;
+  }
   function pendingTravel(){try{return JSON.parse(localStorage.getItem(TRAVEL_PENDING_KEY)||'[]');}catch(_){return [];}}
   function savePendingTravel(q){localStorage.setItem(TRAVEL_PENDING_KEY,JSON.stringify(q));}
   function queueTravel(item,status,previous){
@@ -220,15 +309,41 @@
     else target=here>=0?dates[Math.min(dates.length-1,here+1)]:dates.find(d=>d>travelDate);
     if(target)setTravelDate(target);
   }
+  function jumpToNextTravelStep(){
+    const all=travelItems.length?travelItems:travelCache();
+    const ordered=all.filter(x=>x.tag===travelTag&&x.status!=='Done'&&x.status!=='Skipped')
+      .sort((a,b)=>a.date.localeCompare(b.date)||(a.start||'99:99').localeCompare(b.start||'99:99')||a.order-b.order);
+    const active=ordered.find(x=>x.status==='In Progress');
+    const now=ordered.length?travelNowInZone(ordered[0].tz):'';
+    const next=active||ordered.find(x=>`${x.date}T${x.startBy||x.start||'23:59'}`>=now)||ordered[0];
+    if(!next){setStatus('All travel steps are completed or skipped.');return;}
+    travelDate=next.date;saveView();
+    const el=document.getElementById('travel-step-'+next.id);
+    if(el){el.scrollIntoView({behavior:'smooth',block:'center'});el.classList.add('travel-jump-focus');setTimeout(()=>el.classList.remove('travel-jump-focus'),1800);}
+  }
+  function refreshTravelRelativeTimes(){
+    if(activeTab!=='travel')return;
+    const byId=new Map((travelItems.length?travelItems:travelCache()).map(x=>[x.id,x]));
+    document.querySelectorAll('.travel-relative[data-travel-id]').forEach(el=>{
+      const item=byId.get(el.dataset.travelId);if(!item)return;
+      const rel=relativeTravelTime(item);
+      el.textContent=rel+(item.startBy&&item.startBy!==item.start?' · Start by '+item.startBy:'')+' · '+item.category;
+      el.classList.toggle('urgent',rel.includes('overdue')||rel==='Now');
+    });
+  }
   function renderTravel(){
     const container=document.getElementById('tasks');container.innerHTML='';
     const all=travelItems.length?travelItems:travelCache();
     const tags=[...new Set(all.map(x=>x.tag).filter(Boolean))].sort();
-    if(tags.length&&!tags.includes(travelTag))travelTag=tags[0];
+    const activeTags=tags.filter(t=>tripStatus(t)!=='Archived');
+    const visibleTags=tripStatus(travelTag)==='Archived'?[...activeTags,travelTag]:activeTags;
+    if(visibleTags.length&&!visibleTags.includes(travelTag))travelTag=visibleTags[0];
+    if(!visibleTags.length)travelTag='';
     const picker=document.getElementById('travel-tag');picker.innerHTML='';
-    for(const tag of tags){const op=document.createElement('option');op.value=tag;op.textContent=tag;picker.appendChild(op);}picker.value=travelTag;
-    document.getElementById('travel-view-next').classList.toggle('active',travelMode==='next');
-    document.getElementById('travel-view-daily').classList.toggle('active',travelMode==='daily');
+    for(const tag of visibleTags){const op=document.createElement('option');op.value=tag;op.textContent=tag+(tripStatus(tag)==='Archived'?' (archived)':'');picker.appendChild(op);}const archiveOption=document.createElement('option');archiveOption.value='__archives__';archiveOption.textContent=`Archived trips (${travelLists.filter(x=>x.status==='Archived').length})…`;picker.appendChild(archiveOption);picker.value=travelTag;
+    renderArchiveBrowser();
+    const archiveAction=document.getElementById('travel-archive-action');archiveAction.style.display=travelTag?'':'none';archiveAction.textContent=tripStatus(travelTag)==='Archived'?'Restore trip':'Archive trip';
+    document.getElementById('travel-show-completed').checked=travelShowCompleted;
     document.getElementById('travel-day-controls').style.display='flex';
     const dates=travelTripDates(all);
     if(dates.length&&(!travelDate||!dates.includes(travelDate)))travelDate=tripToday(all);
@@ -236,7 +351,7 @@
     dayPicker.value=travelDate;
     if(dates.length){dayPicker.min=dates[0];dayPicker.max=dates[dates.length-1];}
     let list=all.filter(x=>x.tag===travelTag).sort((a,b)=>a.date.localeCompare(b.date)||(a.start||'99:99').localeCompare(b.start||'99:99')||a.order-b.order);
-    // Both modes render every day. Daily Overview adds one narrative above each day's steps.
+    // One chronological queue, with per-day overview expanders and an optional completed filter.
     if(!list.length){container.insertAdjacentHTML('beforeend','<p class="empty">No steps defined for this list.</p>');return;}
     let lastDay='';
     for(const item of list){
@@ -245,10 +360,17 @@
         h.style.scrollMarginTop='14px';
         h.textContent=new Date(item.date+'T12:00:00').toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric',year:'numeric'});
         container.appendChild(h);lastDay=item.date;
-        if(travelMode==='daily'){
+        {
           const daily=findDailySummary(travelTag,item.date);
           if(daily){
+            const overviewToggle=document.createElement('button');
+            overviewToggle.className='travel-overview-toggle';
+            overviewToggle.textContent=(travelDailyOpen[travelTag+'|'+item.date]?'▾':'▸')+' Daily Overview';
+            overviewToggle.setAttribute('aria-expanded',String(!!travelDailyOpen[travelTag+'|'+item.date]));
+            overviewToggle.addEventListener('click',()=>{const key=travelTag+'|'+item.date;travelDailyOpen[key]=!travelDailyOpen[key];saveView();render();scrollToTravelDate(item.date);});
+            container.appendChild(overviewToggle);
             const panel=document.createElement('section');panel.className='daily-overview-card';panel.setAttribute('aria-label','Daily travel summary');
+            panel.style.display=travelDailyOpen[travelTag+'|'+item.date]?'block':'none';
             const eyebrow=document.createElement('div');eyebrow.className='daily-overview-eyebrow';eyebrow.textContent='The day ahead';panel.appendChild(eyebrow);
             const heading=document.createElement('h3');heading.className='daily-overview-title';heading.textContent=daily.title;panel.appendChild(heading);
             const narrative=document.createElement('p');narrative.className='daily-overview-text';narrative.textContent=daily.overview;panel.appendChild(narrative);
@@ -264,11 +386,16 @@
           container.appendChild(summary);
         }
       }
-      const state=travelClass(item),card=document.createElement('div');card.className=`travel-card ${state} ${item.status==='Skipped'?'skipped':''}`;
+      if(!travelShowCompleted&&(item.status==='Done'||item.status==='Skipped'))continue;
+      const state=travelClass(item),card=document.createElement('div');card.id='travel-step-'+item.id;card.className=`travel-card ${state} ${item.status==='Skipped'?'skipped':''}`;
       const cb=document.createElement('input');cb.type='checkbox';cb.checked=item.status==='Done';cb.setAttribute('aria-label','Mark '+item.title+' complete');cb.addEventListener('change',()=>travelStatus(item,cb.checked?'Done':'Upcoming'));card.appendChild(cb);
       const content=document.createElement('div');content.style.flex='1';
-      const time=document.createElement('div');time.className='travel-when';time.textContent=`${item.start||''}${item.end?'–'+item.end:''} · ${item.category}`;content.appendChild(time);
-      const title=document.createElement('div');title.className='travel-title';title.textContent=item.title;content.appendChild(title);
+      const time=document.createElement('div');time.className='travel-when';time.textContent=formatTravelDateTime(item);content.appendChild(time);
+      const relative=document.createElement('div');relative.className='travel-relative';relative.dataset.travelId=item.id;relative.textContent=relativeTravelTime(item)+(item.startBy&&item.startBy!==item.start?' · Start by '+item.startBy:'')+' · '+item.category;
+      if(relative.textContent.includes('overdue')||relative.textContent==='Now')relative.classList.add('urgent');content.appendChild(relative);
+      const title=document.createElement('div');title.className='travel-title';
+      const activityIcon=document.createElement('span');activityIcon.className='travel-activity-icon';activityIcon.textContent=travelActivityIcon(item);activityIcon.setAttribute('aria-hidden','true');title.appendChild(activityIcon);
+      const activityName=document.createElement('span');activityName.className='travel-activity-name';activityName.textContent=item.title;title.appendChild(activityName);content.appendChild(title);
       if(state==='progress'||state==='warning'){const st=document.createElement('div');st.className='travel-state';st.textContent=state==='progress'?'IN PROGRESS':'ACTION NEEDED — CHECK TIMING';content.appendChild(st);}
       if(item.status==='Done'||item.status==='Skipped'){
         const outcome=document.createElement('div');outcome.className='travel-outcome';outcome.textContent=item.status==='Skipped'?'Skipped — not done':'Marked done';
@@ -290,9 +417,9 @@
 
   function initAuth(){
     if(!CLIENT_ID || CLIENT_ID.includes('REPLACE_')){ setStatus('OAuth client ID is not configured.'); return; }
-    tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:(resp)=>{if(resp.error){setStatus('Sign-in failed: '+resp.error);return;}accessToken=resp.access_token;saveToken(accessToken,resp.expires_in);setStatus('Connected.');document.getElementById('connect-btn').style.display='none';Promise.all([fetchTaxonomy(),fetchBoard(),fetchRecurringCompletions(),fetchTravelSummaries(),flushTravelQueue().then(fetchTravel)]).then(fetchTasks);}});
+    tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:(resp)=>{if(resp.error){setStatus('Sign-in failed: '+resp.error);return;}accessToken=resp.access_token;saveToken(accessToken,resp.expires_in);setStatus('Connected.');document.getElementById('connect-btn').style.display='none';Promise.all([fetchTaxonomy(),fetchBoard(),fetchRecurringCompletions(),fetchTravelSummaries(),fetchTravelLists(),flushTravelQueue().then(fetchTravel)]).then(fetchTasks);}});
     const cached=loadValidToken();
-    if(cached){accessToken=cached;document.getElementById('connect-btn').style.display='none';setStatus('Connected (cached).');if(navigator.onLine)Promise.all([fetchTaxonomy(),fetchBoard(),fetchRecurringCompletions(),fetchTravelSummaries(),flushTravelQueue().then(fetchTravel)]).then(fetchTasks);}else{const c=loadTaxonomyCache();taxonomy=c.labels||{};taxonomyParent=c.parents||{};}
+    if(cached){accessToken=cached;document.getElementById('connect-btn').style.display='none';setStatus('Connected (cached).');if(navigator.onLine)Promise.all([fetchTaxonomy(),fetchBoard(),fetchRecurringCompletions(),fetchTravelSummaries(),fetchTravelLists(),flushTravelQueue().then(fetchTravel)]).then(fetchTasks);}else{const c=loadTaxonomyCache();taxonomy=c.labels||{};taxonomyParent=c.parents||{};}
   }
   function connect(){ if(tokenClient) tokenClient.requestAccessToken({prompt:''}); }
 
@@ -426,11 +553,12 @@
 
   function setTab(tab){activeTab=tab;for(const id of ['tasks','board','travel'])document.getElementById('tab-'+id).classList.toggle('active',tab===id);document.getElementById('sort-controls').style.display=tab==='tasks'?'flex':'none';document.getElementById('board-controls').style.display=tab==='board'?'flex':'none';document.getElementById('travel-controls').style.display=tab==='travel'?'flex':'none';saveView();render();}
 
-  function bindEvents(){document.getElementById('connect-btn').addEventListener('click',connect);document.getElementById('tab-tasks').addEventListener('click',()=>setTab('tasks'));document.getElementById('tab-board').addEventListener('click',()=>setTab('board'));document.getElementById('tab-travel').addEventListener('click',()=>setTab('travel'));document.getElementById('travel-tag').addEventListener('change',e=>{travelTag=e.target.value;travelDate='';saveView();render();});document.getElementById('travel-view-next').addEventListener('click',()=>{travelMode='next';saveView();render();});document.getElementById('travel-view-daily').addEventListener('click',()=>{travelMode='daily';saveView();render();});document.getElementById('travel-day-date').addEventListener('change',e=>setTravelDate(e.target.value));document.getElementById('travel-day-prev').addEventListener('click',()=>travelStep(-1));document.getElementById('travel-day-next').addEventListener('click',()=>travelStep(1));document.getElementById('travel-day-today').addEventListener('click',()=>setTravelDate(tripToday(travelItems.length?travelItems:travelCache())));document.getElementById('sort-domain').addEventListener('click',()=>{domainFirst=domainFirst==='Work'?'Personal':'Work';document.getElementById('sort-domain').textContent=domainFirst+' first';saveView();render();});['category','priority'].forEach(mode=>document.getElementById('sort-'+mode).addEventListener('click',()=>{sortMode=mode;['category','priority'].forEach(m=>document.getElementById('sort-'+m).classList.toggle('active',m===mode));saveView();render();}));['tracked','all'].forEach(mode=>document.getElementById('board-'+mode).addEventListener('click',()=>{boardMode=mode;['tracked','all'].forEach(m=>document.getElementById('board-'+m).classList.toggle('active',m===mode));saveView();render();}));document.getElementById('task-modal-close').addEventListener('click',closeTaskModal);document.getElementById('task-modal').addEventListener('click',e=>{if(e.target.id==='task-modal')closeTaskModal();});document.getElementById('task-notes-save').addEventListener('click',async()=>{const task=detailTask;if(!task)return;const text=document.getElementById('task-modal-notes').value;const ok=await saveTaskNotes(task,text);if(ok&&detailTask===task)document.getElementById('task-modal-notes').value=task.notes||'';});}
+  function bindEvents(){document.getElementById('connect-btn').addEventListener('click',connect);document.getElementById('tab-tasks').addEventListener('click',()=>setTab('tasks'));document.getElementById('tab-board').addEventListener('click',()=>setTab('board'));document.getElementById('tab-travel').addEventListener('click',()=>setTab('travel'));document.getElementById('travel-tag').addEventListener('change',e=>{if(e.target.value==='__archives__'){travelArchiveBrowser=true;renderArchiveBrowser();e.target.value=travelTag;return;}travelTag=e.target.value;travelArchiveBrowser=false;travelDate='';saveView();render();});document.getElementById('travel-view-next').addEventListener('click',jumpToNextTravelStep);document.getElementById('travel-archive-action').addEventListener('click',()=>changeTripStatus(travelTag,tripStatus(travelTag)==='Archived'?'Active':'Archived'));document.getElementById('travel-show-completed').addEventListener('change',e=>{travelShowCompleted=e.target.checked;saveView();render();});document.getElementById('travel-day-date').addEventListener('change',e=>setTravelDate(e.target.value));document.getElementById('travel-day-prev').addEventListener('click',()=>travelStep(-1));document.getElementById('travel-day-next').addEventListener('click',()=>travelStep(1));document.getElementById('travel-day-today').addEventListener('click',()=>setTravelDate(tripToday(travelItems.length?travelItems:travelCache())));document.getElementById('sort-domain').addEventListener('click',()=>{domainFirst=domainFirst==='Work'?'Personal':'Work';document.getElementById('sort-domain').textContent=domainFirst+' first';saveView();render();});['category','priority'].forEach(mode=>document.getElementById('sort-'+mode).addEventListener('click',()=>{sortMode=mode;['category','priority'].forEach(m=>document.getElementById('sort-'+m).classList.toggle('active',m===mode));saveView();render();}));['tracked','all'].forEach(mode=>document.getElementById('board-'+mode).addEventListener('click',()=>{boardMode=mode;['tracked','all'].forEach(m=>document.getElementById('board-'+m).classList.toggle('active',m===mode));saveView();render();}));document.getElementById('task-modal-close').addEventListener('click',closeTaskModal);document.getElementById('task-modal').addEventListener('click',e=>{if(e.target.id==='task-modal')closeTaskModal();});document.getElementById('task-notes-save').addEventListener('click',async()=>{const task=detailTask;if(!task)return;const text=document.getElementById('task-modal-notes').value;const ok=await saveTaskNotes(task,text);if(ok&&detailTask===task)document.getElementById('task-modal-notes').value=task.notes||'';});}
 
-  function boot(){injectShell();if(new Date().getDay()===0||new Date().getDay()===6)domainFirst='Personal';restoreView();document.getElementById('sort-domain').textContent=domainFirst+' first';['category','priority'].forEach(m=>document.getElementById('sort-'+m).classList.toggle('active',m===sortMode));['tracked','all'].forEach(m=>document.getElementById('board-'+m).classList.toggle('active',m===boardMode));for(const id of ['tasks','board','travel'])document.getElementById('tab-'+id).classList.toggle('active',activeTab===id);document.getElementById('sort-controls').style.display=activeTab==='tasks'?'flex':'none';document.getElementById('board-controls').style.display=activeTab==='board'?'flex':'none';document.getElementById('travel-controls').style.display=activeTab==='travel'?'flex':'none';travelItems=travelCache();travelSummaries=travelSummariesCache();tasks=loadCache();const c=loadTaxonomyCache();taxonomy=c.labels||{};taxonomyParent=c.parents||{};board=JSON.parse(localStorage.getItem(BOARD_CACHE_KEY)||'[]');render();bindEvents();if(typeof google==='undefined'||!google.accounts?.oauth2)setStatus('Google sign-in library did not load. Refresh when online.');else initAuth();}
+  function boot(){injectShell();if(new Date().getDay()===0||new Date().getDay()===6)domainFirst='Personal';restoreView();document.getElementById('sort-domain').textContent=domainFirst+' first';['category','priority'].forEach(m=>document.getElementById('sort-'+m).classList.toggle('active',m===sortMode));['tracked','all'].forEach(m=>document.getElementById('board-'+m).classList.toggle('active',m===boardMode));for(const id of ['tasks','board','travel'])document.getElementById('tab-'+id).classList.toggle('active',activeTab===id);document.getElementById('sort-controls').style.display=activeTab==='tasks'?'flex':'none';document.getElementById('board-controls').style.display=activeTab==='board'?'flex':'none';document.getElementById('travel-controls').style.display=activeTab==='travel'?'flex':'none';travelItems=travelCache();travelLists=listsCache();travelSummaries=travelSummariesCache();tasks=loadCache();const c=loadTaxonomyCache();taxonomy=c.labels||{};taxonomyParent=c.parents||{};board=JSON.parse(localStorage.getItem(BOARD_CACHE_KEY)||'[]');render();bindEvents();if(typeof google==='undefined'||!google.accounts?.oauth2)setStatus('Google sign-in library did not load. Refresh when online.');else initAuth();}
 
-  window.addEventListener('online',()=>{setStatus('Back online, syncing…');if(accessToken)Promise.all([fetchTaxonomy(),fetchBoard(),fetchRecurringCompletions(),fetchTravelSummaries(),flushTravelQueue().then(fetchTravel)]).then(fetchTasks);});window.addEventListener('offline',()=>setStatus('Offline — showing cached data.'));
+  window.addEventListener('online',()=>{setStatus('Back online, syncing…');if(accessToken)Promise.all([fetchTaxonomy(),fetchBoard(),fetchRecurringCompletions(),fetchTravelSummaries(),fetchTravelLists(),flushTravelQueue().then(fetchTravel)]).then(fetchTasks);});window.addEventListener('offline',()=>setStatus('Offline — showing cached data.'));
   if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js'));
   window.addEventListener('load',boot);
+  setInterval(refreshTravelRelativeTimes,60000);
 })();
