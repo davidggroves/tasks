@@ -183,24 +183,32 @@
     return future?`In ${days} day${days===1?'':'s'}`:`${days} day${days===1?'':'s'} ago`;
   }
   function travelActivityIcon(item){
-    const category=(item.category||'').toLowerCase();
-    const title=(item.title||'').toLowerCase();
-    // Honor the structured category first; use title terms only as a fallback.
+    const category=(item.category||'').trim().toLowerCase();
+    const title=(item.title||'').trim().toLowerCase();
+    // Categories are authoritative. In particular, Work must not inherit travel
+    // or sports icons from substrings such as "train" in "training" or "ski" in "skills".
+    if(category==='work'||category==='training'||category==='workshop'){
+      return /\b(?:training|course|tutorial)\b/i.test(title)?'🧑‍🏫':'💼';
+    }
     const mappings=[
-      [/flight|airplane|airport departure|airport arrival/, '✈️'],
-      [/train|rail|shinkansen|subway|metro/, '🚆'],
-      [/bus|shuttle|coach/, '🚌'],
-      [/transfer|transport|taxi|ride|uber|drive|car/, '🚕'],
-      [/meal|dinner|lunch|breakfast|restaurant|food|coffee/, '🍽️'],
-      [/hotel|lodging|accommodation|check.?in|check.?out/, '🏨'],
-      [/ski|snowboard/, '🎿'],
-      [/hike|walk|trail/, '🥾'],
-      [/activity|sightsee|visit|tour|museum|temple|attraction/, '📍'],
-      [/ticket|reservation|booking/, '🎟️'],
-      [/reminder|prepare|pack|checklist|task/, '📋'],
-      [/ferry|boat|ship/, '⛴️'],
-      [/shopping|buy|purchase/, '🛍️']
+      [/\b(?:flight|airplane|airport)\b/, '✈️'],
+      [/\b(?:train|rail|railway|shinkansen|subway|metro)\b/, '🚆'],
+      [/\b(?:bus|shuttle|coach)\b/, '🚌'],
+      [/\b(?:transfer|transport|taxi|ride|uber|drive|car)\b/, '🚕'],
+      [/\b(?:meal|dinner|lunch|breakfast|restaurant|food|coffee)\b/, '🍽️'],
+      [/\b(?:hotel|lodging|accommodation|check.?in|check.?out)\b/, '🏨'],
+      [/\b(?:ski|skiing|snowboard|snowboarding)\b/, '🎿'],
+      [/\b(?:hike|hiking|walk|walking|trail)\b/, '🥾'],
+      [/\b(?:ticket|reservation|booking)\b/, '🎟️'],
+      [/\b(?:reminder|prepare|pack|checklist|task)\b/, '📋'],
+      [/\b(?:ferry|boat|ship)\b/, '⛴️'],
+      [/\b(?:shopping|buy|purchase)\b/, '🛍️'],
+      [/\b(?:activity|sightseeing|visit|tour|museum|temple|attraction)\b/, '📍']
     ];
+    // A generic Activity category can be specialized by its title.
+    if(category==='activity'){
+      for(const [pattern,icon] of mappings){if(pattern.test(title))return icon;}
+    }
     for(const [pattern,icon] of mappings){if(pattern.test(category))return icon;}
     for(const [pattern,icon] of mappings){if(pattern.test(title))return icon;}
     return '📌';
