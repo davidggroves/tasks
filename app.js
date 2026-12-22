@@ -28,6 +28,8 @@
   const VIEW_KEY = `${PREFIX}_last_view_v1`;
   const TRAVEL_CACHE_KEY = `${PREFIX}_travel_queue_cache`;
   const TRAVEL_SUMMARIES_CACHE_KEY = `${PREFIX}_travel_daily_summaries_cache`;
+  const TRAVEL_BACKGROUND_CACHE_KEY = `${PREFIX}_travel_background_cache_v1`;
+  const TRAVEL_BACKGROUND_RANGE = CFG.ranges?.travelBackground || "'Travel Background'!A:J";
   const TRAVEL_PENDING_KEY = `${PREFIX}_travel_pending_writes`;
   const TRAVEL_RANGE = CFG.ranges?.travel || "'Travel Queue'!A:Q";
   const TRAVEL_SUMMARIES_RANGE = CFG.ranges?.travelSummaries || "'Travel Daily Summaries'!A:H";
@@ -39,6 +41,9 @@
   let travelItems = [];
   let travelLists = []; // shared trip-level Active/Archived status
   let travelArchiveBrowser = false;
+  let travelBackground = [];
+  let travelBackgroundLoaded = false;
+  let activeSpeech = null;
   let travelSummaries = []; // pre-authored, read-only daily travel overviews
   let travelFocus = 'all';
   let travelShowCompleted = false;
@@ -80,6 +85,8 @@
         .board-card{border:1px solid #e0dfd8;border-radius:8px;padding:10px 12px;margin-bottom:8px;border-left:3px solid #ccc}.board-card.priority-high{border-left-color:#c0392b}.board-card.priority-medium{border-left-color:#e67e22}.board-card.priority-low{border-left-color:#ccc}.board-card.untracked{opacity:.6;border-left-color:#ddd}.board-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}.board-code{font-size:10.5px;color:#999}.board-stage{font-size:9px;font-weight:700;text-transform:uppercase;color:#888;background:#f0f0ee;padding:2px 6px;border-radius:3px}.board-name{font-size:14px;font-weight:600;margin-bottom:3px}.board-next{font-size:12.5px;color:#444;margin-bottom:4px}.board-track{position:relative;height:4px;background:#eee;border-radius:2px;margin:6px 0 2px}.board-marker{position:absolute;top:-3px;width:10px;height:10px;border-radius:50%;background:var(--app-accent);transform:translateX(-50%)}.board-date{font-size:10.5px;color:#999;margin-bottom:4px}.board-notes{font-size:11.5px;color:#888;line-height:1.4}
         #task-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);align-items:flex-end;justify-content:center;z-index:50}.modal-box{background:#fff;width:100%;max-width:640px;border-radius:14px 14px 0 0;padding:1rem 1rem 1.25rem;max-height:82%;overflow-y:auto}.modal-title{font-size:16px;font-weight:650;margin-bottom:8px}.detail-meta{font-size:12px;color:#777;margin-bottom:10px}.detail-section{margin-top:10px}.detail-label{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#999;font-weight:700;margin-bottom:4px}.detail-text{font-size:13.5px;line-height:1.45;white-space:pre-wrap;background:#f5f4f0;border-radius:8px;padding:9px 10px}.detail-empty{color:#aaa;font-style:italic}.detail-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap}.detail-actions button{font-size:14px;padding:8px 14px;border-radius:8px;border:none;cursor:pointer;font-family:inherit}.secondary{background:#f0f0ee;color:#555}.primary{background:var(--app-accent);color:#fff;font-weight:500}#task-modal-notes{width:100%;font-family:inherit;font-size:14px;border:1px solid #d0cfc8;border-radius:8px;padding:10px;resize:vertical;min-height:110px;background:#fff;color:inherit}
                  @media(prefers-color-scheme:dark){.daily-overview-card{background:#1f332b;border-color:#355446}.daily-overview-eyebrow{color:#a2c8b9}.daily-overview-watch{border-top-color:#355446}.daily-overview-subheading{color:#aaa}.travel-when{color:#f4f4f1}.travel-card{background:#252523;border-color:#373733}.travel-card.progress,.travel-card.warning{background:#392522;border-left-color:#e16559}.travel-toolbar select,.travel-toolbar button,.travel-toolbar input[type=date]{background:#252523;border-color:#555;color:#eee}.travel-link{color:#90d9d0}body{background:#1c1c1a;color:#e8e6df}.group-head{color:#888;border-bottom-color:#333}.item{border-bottom-color:#2e2e2b}.label{color:#e8e6df}.item.done .label{color:#666}.proj,.subhead{color:#888}.tab-bar button,#sort-controls button,#board-controls button{background:#252523;border-color:#333;color:#999}.tab-bar button.active{background:#e8e6df;color:#1a1a18;border-color:#e8e6df}.board-card{border-color:#333}.board-stage{background:#252523;color:#999}.board-name{color:#e8e6df}.board-next{color:#ccc}.modal-box{background:#1c1c1a}.detail-text,#task-modal-notes{background:#252523;color:#e8e6df;border-color:#333}.secondary{background:#252523;color:#aaa}}
+        .travel-guide-tools{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.travel-guide-tools button,.travel-card .travel-guide-tools button{font:inherit;font-size:13px;font-weight:650;border:1px solid #c8d9d3;border-radius:22px;background:#eef5f1;color:#17624d;padding:9px 13px;margin:0;min-height:40px;cursor:pointer}.travel-guide-dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:640px;max-height:90dvh;border:0;border-radius:18px 18px 0 0;background:#fff;color:#1a1a18;padding:0;overflow:auto;overscroll-behavior:contain;box-shadow:0 -10px 50px #0003}.travel-guide-dialog::backdrop{background:#0008}.travel-guide-header{position:sticky;top:0;background:inherit;display:flex;justify-content:space-between;align-items:center;padding:16px;border-bottom:1px solid #ddd;gap:12px;z-index:1}.travel-guide-header h2{font-size:20px;line-height:1.25}.travel-guide-dialog button{font:inherit;cursor:pointer;border:1px solid #c8d9d3;border-radius:9px;padding:10px 14px;background:#eef5f1;color:#17624d;font-weight:650}.travel-guide-body{padding:14px 16px calc(25px + env(safe-area-inset-bottom));font-size:15px;line-height:1.6}.travel-guide-entry{padding:13px 0;border-bottom:1px solid #ddd}.travel-guide-entry h3{font-size:17px;margin-bottom:7px;line-height:1.3}.travel-guide-label{font-weight:700;text-transform:uppercase;letter-spacing:.07em;font-size:10px;color:#507b6e;margin-bottom:5px}.travel-guide-read{white-space:pre-wrap;background:#eef5f1;padding:12px;border-radius:9px}.travel-guide-entry details{margin-top:10px}.travel-guide-entry summary{font-weight:650;cursor:pointer;padding:7px 0}.travel-guide-details{white-space:pre-wrap;margin:5px 0 10px}.travel-guide-sources{margin:10px 0;display:flex;flex-direction:column;gap:5px;font-size:12px;overflow-wrap:anywhere}.travel-guide-dialog a{color:#087b70}.travel-guide-japanese{font-size:20px;line-height:1.65;font-weight:550;overflow-wrap:anywhere;margin:9px 0}.travel-guide-caption{font-size:12px;color:#666;margin:6px 0 12px}.travel-guide-dialog [role=status]{font-size:12px;margin-top:5px}.travel-guide-entry button{min-height:44px}.travel-guide-dialog:focus{outline:none}
+        @media(prefers-color-scheme:dark){.travel-guide-dialog{background:#222523;color:#eee}.travel-guide-header,.travel-guide-entry{border-color:#49504d}.travel-guide-tools button,.travel-card .travel-guide-tools button,.travel-guide-dialog button,.travel-guide-read{background:#203a30;border-color:#43665a;color:#cce8db}.travel-guide-label,.travel-guide-dialog a{color:#a2ded0}.travel-guide-caption{color:#bbb}}
       </style>`);
 
     document.body.innerHTML = `
@@ -274,6 +281,88 @@
     }catch(e){travelSummaries=travelSummariesCache();setStatus('Daily summaries offline — showing cached data if available.');}
     render();
   }
+
+  function parseTravelBackground(rows){
+    return rows.slice(1).map(r=>{
+      let sources=[];
+      try{const v=JSON.parse(r[8]||'[]');if(Array.isArray(v))sources=v.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&typeof x[1]==='string'&&/^https?:\/\//i.test(x[1]));}catch(_){}
+      return {tag:String(r[0]||''),date:String(r[1]||''),ids:String(r[2]||'').split(/\s+/).filter(Boolean),order:Number(r[3])||0,kind:String(r[4]||''),title:String(r[5]||''),read:String(r[6]||''),details:String(r[7]||''),sources,doc:String(r[9]||'')};
+    }).filter(x=>x.tag&&x.title&&x.read&&x.details&&['Background','Phrase'].includes(x.kind)&&(!x.date||/^\d{4}-\d{2}-\d{2}$/.test(x.date))).sort((a,b)=>a.order-b.order);
+  }
+  function backgroundCache(){try{const x=JSON.parse(localStorage.getItem(TRAVEL_BACKGROUND_CACHE_KEY)||'[]');return Array.isArray(x)?x:[];}catch(_){return [];}}
+  async function fetchTravelBackground(){
+    if(!accessToken||!navigator.onLine){travelBackground=backgroundCache();render();return;}
+    try{
+      const res=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+SPREADSHEET_ID+'/values/'+encodeURIComponent(TRAVEL_BACKGROUND_RANGE),{headers:{Authorization:'Bearer '+accessToken},cache:'no-store'});
+      if(!res.ok)throw new Error('HTTP '+res.status);
+      const data=await res.json();travelBackground=parseTravelBackground(data.values||[]);travelBackgroundLoaded=true;
+      try{localStorage.setItem(TRAVEL_BACKGROUND_CACHE_KEY,JSON.stringify(travelBackground));}catch(_){setStatus('Travel background loaded, but this device could not cache it.');}
+    }catch(e){if(!travelBackgroundLoaded)travelBackground=backgroundCache();console.warn('Travel background sync:',e.message);}
+    render();
+  }
+  function guideEntries(tag,date,kind,itemId){
+    return travelBackground.filter(x=>x.tag===tag&&x.kind===kind&&(itemId?x.ids.includes(itemId)&&(!x.date||x.date===date):(x.date===date||(kind==='Phrase'&&!x.date))));
+  }
+  function guideElement(tag,cls,text){
+    const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;
+  }
+  function guideLink(url,label){
+    if(!/^https?:\/\//i.test(url))return null;
+    const a=guideElement('a','',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;
+  }
+  function speakJapanese(text,status){
+    if(!('speechSynthesis' in window)||!('SpeechSynthesisUtterance' in window)){status.textContent='Audio is unavailable. Show the Japanese text instead.';return;}
+    try{
+      const synth=window.speechSynthesis;synth.cancel();
+      const words=text.replace(/DADI USA/g,'ダディ・ユーエスエー');
+      const utterance=new window.SpeechSynthesisUtterance(words);utterance.lang='ja-JP';utterance.rate=.88;
+      const japanese=synth.getVoices().filter(v=>/^ja(?:-|$)/i.test(v.lang));const voice=japanese.find(v=>v.localService)||japanese[0];if(voice)utterance.voice=voice;
+      activeSpeech=utterance;status.textContent='Starting Japanese audio…';
+      utterance.onstart=()=>{status.textContent='Playing Japanese audio…';};
+      utterance.onend=()=>{status.textContent='';if(activeSpeech===utterance)activeSpeech=null;};
+      utterance.onerror=()=>{status.textContent='Audio unavailable. Show the Japanese text instead.';if(activeSpeech===utterance)activeSpeech=null;};
+      synth.speak(utterance);
+    }catch(_){status.textContent='Audio unavailable. Show the Japanese text instead.';}
+  }
+  function openTravelGuide(kind,heading,entries){
+    const old=document.getElementById('travel-guide-dialog');if(old){if(old.open)old.close();old.remove();}
+    const dialog=guideElement('dialog','travel-guide-dialog');dialog.id='travel-guide-dialog';dialog.setAttribute('aria-labelledby','travel-guide-heading');
+    const header=guideElement('div','travel-guide-header'),title=guideElement('h2','',heading);title.id='travel-guide-heading';header.appendChild(title);
+    const close=guideElement('button','','Close');close.type='button';close.addEventListener('click',()=>dialog.close());header.appendChild(close);dialog.appendChild(header);
+    const body=guideElement('div','travel-guide-body');
+    if(kind==='Phrase')body.appendChild(guideElement('p','travel-guide-caption','Tap Speak to use your device’s Japanese voice, or show the Japanese text directly. Check audio before you go offline.'));
+    else{
+      const doc=entries.find(x=>/^https?:\/\//i.test(x.doc))?.doc;
+      if(doc){const a=guideLink(doc,'Open full Family Field Companion');if(a)body.appendChild(a);}
+    }
+    for(const x of entries){
+      const section=guideElement('section','travel-guide-entry');section.appendChild(guideElement('h3','',x.title));
+      if(kind==='Phrase'){
+        section.appendChild(guideElement('p','',x.read));const jp=guideElement('p','travel-guide-japanese',x.details);jp.lang='ja';section.appendChild(jp);
+        const status=guideElement('div','','');status.setAttribute('role','status');
+        const speak=guideElement('button','','🔊 Speak Japanese');speak.type='button';speak.addEventListener('click',()=>speakJapanese(x.details,status));section.appendChild(speak);section.appendChild(status);
+      }else{
+        section.appendChild(guideElement('div','travel-guide-label','READ ALOUD'));section.appendChild(guideElement('p','travel-guide-read',x.read));
+        const details=guideElement('details');details.appendChild(guideElement('summary','','More background'));details.appendChild(guideElement('p','travel-guide-details',x.details));section.appendChild(details);
+        if(x.sources.length){const links=guideElement('div','travel-guide-sources');links.appendChild(guideElement('strong','','Sources'));for(const [label,url] of x.sources){const a=guideLink(url,label);if(a)links.appendChild(a);}section.appendChild(links);}
+      }
+      body.appendChild(section);
+    }
+    dialog.appendChild(body);document.body.appendChild(dialog);
+    const previous=document.activeElement;dialog.addEventListener('close',()=>{if('speechSynthesis' in window)window.speechSynthesis.cancel();activeSpeech=null;dialog.remove();if(previous?.isConnected)previous.focus();});
+    dialog.showModal();
+  }
+  function addTravelGuideTools(parent,tag,date,item){
+    const id=item?.id,heading=item?.title||date;
+    const backgrounds=guideEntries(tag,date,'Background',id);
+    const phrases=guideEntries(tag,date,'Phrase',id);
+    if(!backgrounds.length&&!phrases.length)return;
+    const tools=guideElement('div','travel-guide-tools');
+    if(backgrounds.length){const b=guideElement('button','','📖 Background'+(backgrounds.length>1?' ('+backgrounds.length+')':''));b.type='button';b.addEventListener('click',()=>openTravelGuide('Background',heading,backgrounds));tools.appendChild(b);}
+    if(phrases.length){const b=guideElement('button','','🔊 Japanese');b.type='button';b.addEventListener('click',()=>openTravelGuide('Phrase',item?heading:'Japanese phrases · '+date,phrases));tools.appendChild(b);}
+    parent.appendChild(tools);
+  }
+
   function travelNowInZone(tz){
     try{const parts=new Intl.DateTimeFormat('en-CA',{timeZone:tz,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const v={};parts.forEach(p=>v[p.type]=p.value);return `${v.year}-${v.month}-${v.day}T${v.hour}:${v.minute}`;}catch(_){return new Date().toISOString().slice(0,16);}
   }
@@ -387,6 +476,7 @@
               watch.appendChild(document.createTextNode(daily.watchouts));panel.appendChild(watch);}
             container.appendChild(panel);
           }
+          addTravelGuideTools(container,travelTag,item.date);
           const dayList=list.filter(x=>x.date===item.date);
           const done=dayList.filter(x=>x.status==='Done').length,skipped=dayList.filter(x=>x.status==='Skipped').length;
           const summary=document.createElement('div');summary.className='travel-summary';
@@ -412,6 +502,7 @@
       const detail=document.createElement('div');detail.className='travel-detail';detail.textContent=item.details;content.appendChild(detail);
       const addLink=(url,text)=>{if(url&&/^https:\/\//.test(url)){const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.className='travel-link';a.textContent=text;a.style.marginRight='14px';content.appendChild(a);}};
       addLink(item.mapLink,'Open Google Maps');addLink(item.link,'Ticket / confirmation');
+      addTravelGuideTools(content,item.tag,item.date,item);
       const actions=document.createElement('div');actions.className='travel-action-row';
       const button=(text,status,cls='')=>{const b=document.createElement('button');b.textContent=text;b.className=cls;b.addEventListener('click',()=>travelStatus(item,status));actions.appendChild(b);};
       if(item.status==='Skipped')button('Restore to plan','Upcoming');
@@ -425,9 +516,9 @@
 
   function initAuth(){
     if(!CLIENT_ID || CLIENT_ID.includes('REPLACE_')){ setStatus('OAuth client ID is not configured.'); return; }
-    tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:(resp)=>{if(resp.error){setStatus('Sign-in failed: '+resp.error);return;}accessToken=resp.access_token;saveToken(accessToken,resp.expires_in);setStatus('Connected.');document.getElementById('connect-btn').style.display='none';Promise.all([fetchTaxonomy(),fetchBoard(),fetchRecurringCompletions(),fetchTravelSummaries(),fetchTravelLists(),flushTravelQueue().then(fetchTravel)]).then(fetchTasks);}});
+    tokenClient=google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:SCOPES,callback:(resp)=>{if(resp.error){setStatus('Sign-in failed: '+resp.error);return;}accessToken=resp.access_token;saveToken(accessToken,resp.expires_in);setStatus('Connected.');document.getElementById('connect-btn').style.display='none';Promise.all([fetchTaxonomy(),fetchBoard(),fetchRecurringCompletions(),fetchTravelSummaries(),fetchTravelBackground(),fetchTravelLists(),flushTravelQueue().then(fetchTravel)]).then(fetchTasks);}});
     const cached=loadValidToken();
-    if(cached){accessToken=cached;document.getElementById('connect-btn').style.display='none';setStatus('Connected (cached).');if(navigator.onLine)Promise.all([fetchTaxonomy(),fetchBoard(),fetchRecurringCompletions(),fetchTravelSummaries(),fetchTravelLists(),flushTravelQueue().then(fetchTravel)]).then(fetchTasks);}else{const c=loadTaxonomyCache();taxonomy=c.labels||{};taxonomyParent=c.parents||{};}
+    if(cached){accessToken=cached;document.getElementById('connect-btn').style.display='none';setStatus('Connected (cached).');if(navigator.onLine)Promise.all([fetchTaxonomy(),fetchBoard(),fetchRecurringCompletions(),fetchTravelSummaries(),fetchTravelBackground(),fetchTravelLists(),flushTravelQueue().then(fetchTravel)]).then(fetchTasks);}else{const c=loadTaxonomyCache();taxonomy=c.labels||{};taxonomyParent=c.parents||{};}
   }
   function connect(){ if(tokenClient) tokenClient.requestAccessToken({prompt:''}); }
 
@@ -563,9 +654,9 @@
 
   function bindEvents(){document.getElementById('connect-btn').addEventListener('click',connect);document.getElementById('tab-tasks').addEventListener('click',()=>setTab('tasks'));document.getElementById('tab-board').addEventListener('click',()=>setTab('board'));document.getElementById('tab-travel').addEventListener('click',()=>setTab('travel'));document.getElementById('travel-tag').addEventListener('change',e=>{if(e.target.value==='__archives__'){travelArchiveBrowser=true;renderArchiveBrowser();e.target.value=travelTag;return;}travelTag=e.target.value;travelArchiveBrowser=false;travelDate='';saveView();render();});document.getElementById('travel-view-next').addEventListener('click',jumpToNextTravelStep);document.getElementById('travel-archive-action').addEventListener('click',()=>changeTripStatus(travelTag,tripStatus(travelTag)==='Archived'?'Active':'Archived'));document.getElementById('travel-show-completed').addEventListener('change',e=>{travelShowCompleted=e.target.checked;saveView();render();});document.getElementById('travel-day-date').addEventListener('change',e=>setTravelDate(e.target.value));document.getElementById('travel-day-prev').addEventListener('click',()=>travelStep(-1));document.getElementById('travel-day-next').addEventListener('click',()=>travelStep(1));document.getElementById('travel-day-today').addEventListener('click',()=>setTravelDate(tripToday(travelItems.length?travelItems:travelCache())));document.getElementById('sort-domain').addEventListener('click',()=>{domainFirst=domainFirst==='Work'?'Personal':'Work';document.getElementById('sort-domain').textContent=domainFirst+' first';saveView();render();});['category','priority'].forEach(mode=>document.getElementById('sort-'+mode).addEventListener('click',()=>{sortMode=mode;['category','priority'].forEach(m=>document.getElementById('sort-'+m).classList.toggle('active',m===mode));saveView();render();}));['tracked','all'].forEach(mode=>document.getElementById('board-'+mode).addEventListener('click',()=>{boardMode=mode;['tracked','all'].forEach(m=>document.getElementById('board-'+m).classList.toggle('active',m===mode));saveView();render();}));document.getElementById('task-modal-close').addEventListener('click',closeTaskModal);document.getElementById('task-modal').addEventListener('click',e=>{if(e.target.id==='task-modal')closeTaskModal();});document.getElementById('task-notes-save').addEventListener('click',async()=>{const task=detailTask;if(!task)return;const text=document.getElementById('task-modal-notes').value;const ok=await saveTaskNotes(task,text);if(ok&&detailTask===task)document.getElementById('task-modal-notes').value=task.notes||'';});}
 
-  function boot(){injectShell();if(new Date().getDay()===0||new Date().getDay()===6)domainFirst='Personal';restoreView();document.getElementById('sort-domain').textContent=domainFirst+' first';['category','priority'].forEach(m=>document.getElementById('sort-'+m).classList.toggle('active',m===sortMode));['tracked','all'].forEach(m=>document.getElementById('board-'+m).classList.toggle('active',m===boardMode));for(const id of ['tasks','board','travel'])document.getElementById('tab-'+id).classList.toggle('active',activeTab===id);document.getElementById('sort-controls').style.display=activeTab==='tasks'?'flex':'none';document.getElementById('board-controls').style.display=activeTab==='board'?'flex':'none';document.getElementById('travel-controls').style.display=activeTab==='travel'?'flex':'none';travelItems=travelCache();travelLists=listsCache();travelSummaries=travelSummariesCache();tasks=loadCache();const c=loadTaxonomyCache();taxonomy=c.labels||{};taxonomyParent=c.parents||{};board=JSON.parse(localStorage.getItem(BOARD_CACHE_KEY)||'[]');render();bindEvents();if(typeof google==='undefined'||!google.accounts?.oauth2)setStatus('Google sign-in library did not load. Refresh when online.');else initAuth();}
+  function boot(){injectShell();if(new Date().getDay()===0||new Date().getDay()===6)domainFirst='Personal';restoreView();document.getElementById('sort-domain').textContent=domainFirst+' first';['category','priority'].forEach(m=>document.getElementById('sort-'+m).classList.toggle('active',m===sortMode));['tracked','all'].forEach(m=>document.getElementById('board-'+m).classList.toggle('active',m===boardMode));for(const id of ['tasks','board','travel'])document.getElementById('tab-'+id).classList.toggle('active',activeTab===id);document.getElementById('sort-controls').style.display=activeTab==='tasks'?'flex':'none';document.getElementById('board-controls').style.display=activeTab==='board'?'flex':'none';document.getElementById('travel-controls').style.display=activeTab==='travel'?'flex':'none';travelItems=travelCache();travelLists=listsCache();travelSummaries=travelSummariesCache();travelBackground=backgroundCache();tasks=loadCache();const c=loadTaxonomyCache();taxonomy=c.labels||{};taxonomyParent=c.parents||{};board=JSON.parse(localStorage.getItem(BOARD_CACHE_KEY)||'[]');render();bindEvents();if(typeof google==='undefined'||!google.accounts?.oauth2)setStatus('Google sign-in library did not load. Refresh when online.');else initAuth();}
 
-  window.addEventListener('online',()=>{setStatus('Back online, syncing…');if(accessToken)Promise.all([fetchTaxonomy(),fetchBoard(),fetchRecurringCompletions(),fetchTravelSummaries(),fetchTravelLists(),flushTravelQueue().then(fetchTravel)]).then(fetchTasks);});window.addEventListener('offline',()=>setStatus('Offline — showing cached data.'));
+  window.addEventListener('online',()=>{setStatus('Back online, syncing…');if(accessToken)Promise.all([fetchTaxonomy(),fetchBoard(),fetchRecurringCompletions(),fetchTravelSummaries(),fetchTravelBackground(),fetchTravelLists(),flushTravelQueue().then(fetchTravel)]).then(fetchTasks);});window.addEventListener('offline',()=>setStatus('Offline — showing cached data.'));
   if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./service-worker.js'));
   window.addEventListener('load',boot);
   setInterval(refreshTravelRelativeTimes,60000);

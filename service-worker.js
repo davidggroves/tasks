@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tasks-app-2026.11.21.1';
+const CACHE_NAME = 'tasks-app-2026.12.22.1';
 const ASSETS = [
   './', './index.html', './app.js', './config.js', './manifest.json',
   './icon.jpg', './icon-192.png', './icon-512.png'
@@ -17,12 +17,14 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET') return;
+  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
   event.respondWith(
     fetch(event.request)
       .then(response => {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+        }
         return response;
       })
       .catch(() => caches.match(event.request))

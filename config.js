@@ -1,7 +1,7 @@
 window.TASK_APP_CONFIG = {
   owner: 'User',
   appName: 'Tasks',
-  appVersion: '2026.11.21.1',
+  appVersion: '2026.12.22.1',
   clientId: '469662960124-l8ssq4psn55oupe0t6ouu2laeiol1abv.apps.googleusercontent.com',
   sheets: {
     tasks: '16J873aq698SxJsFgiWcNJOubn3R3z_5_J8NMlrsuIsA',
