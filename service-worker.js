@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tasks-app-2026.12.22.1';
+const CACHE_NAME = 'tasks-app-2026.12.22.2';
 const ASSETS = [
   './', './index.html', './app.js', './config.js', './manifest.json',
   './icon.jpg', './icon-192.png', './icon-512.png'
@@ -30,3 +30,4 @@ self.addEventListener('fetch', event => {
       .catch(() => caches.match(event.request))
   );
 });
+

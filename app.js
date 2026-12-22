@@ -87,6 +87,16 @@
                  @media(prefers-color-scheme:dark){.daily-overview-card{background:#1f332b;border-color:#355446}.daily-overview-eyebrow{color:#a2c8b9}.daily-overview-watch{border-top-color:#355446}.daily-overview-subheading{color:#aaa}.travel-when{color:#f4f4f1}.travel-card{background:#252523;border-color:#373733}.travel-card.progress,.travel-card.warning{background:#392522;border-left-color:#e16559}.travel-toolbar select,.travel-toolbar button,.travel-toolbar input[type=date]{background:#252523;border-color:#555;color:#eee}.travel-link{color:#90d9d0}body{background:#1c1c1a;color:#e8e6df}.group-head{color:#888;border-bottom-color:#333}.item{border-bottom-color:#2e2e2b}.label{color:#e8e6df}.item.done .label{color:#666}.proj,.subhead{color:#888}.tab-bar button,#sort-controls button,#board-controls button{background:#252523;border-color:#333;color:#999}.tab-bar button.active{background:#e8e6df;color:#1a1a18;border-color:#e8e6df}.board-card{border-color:#333}.board-stage{background:#252523;color:#999}.board-name{color:#e8e6df}.board-next{color:#ccc}.modal-box{background:#1c1c1a}.detail-text,#task-modal-notes{background:#252523;color:#e8e6df;border-color:#333}.secondary{background:#252523;color:#aaa}}
         .travel-guide-tools{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.travel-guide-tools button,.travel-card .travel-guide-tools button{font:inherit;font-size:13px;font-weight:650;border:1px solid #c8d9d3;border-radius:22px;background:#eef5f1;color:#17624d;padding:9px 13px;margin:0;min-height:40px;cursor:pointer}.travel-guide-dialog{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:640px;max-height:90dvh;border:0;border-radius:18px 18px 0 0;background:#fff;color:#1a1a18;padding:0;overflow:auto;overscroll-behavior:contain;box-shadow:0 -10px 50px #0003}.travel-guide-dialog::backdrop{background:#0008}.travel-guide-header{position:sticky;top:0;background:inherit;display:flex;justify-content:space-between;align-items:center;padding:16px;border-bottom:1px solid #ddd;gap:12px;z-index:1}.travel-guide-header h2{font-size:20px;line-height:1.25}.travel-guide-dialog button{font:inherit;cursor:pointer;border:1px solid #c8d9d3;border-radius:9px;padding:10px 14px;background:#eef5f1;color:#17624d;font-weight:650}.travel-guide-body{padding:14px 16px calc(25px + env(safe-area-inset-bottom));font-size:15px;line-height:1.6}.travel-guide-entry{padding:13px 0;border-bottom:1px solid #ddd}.travel-guide-entry h3{font-size:17px;margin-bottom:7px;line-height:1.3}.travel-guide-label{font-weight:700;text-transform:uppercase;letter-spacing:.07em;font-size:10px;color:#507b6e;margin-bottom:5px}.travel-guide-read{white-space:pre-wrap;background:#eef5f1;padding:12px;border-radius:9px}.travel-guide-entry details{margin-top:10px}.travel-guide-entry summary{font-weight:650;cursor:pointer;padding:7px 0}.travel-guide-details{white-space:pre-wrap;margin:5px 0 10px}.travel-guide-sources{margin:10px 0;display:flex;flex-direction:column;gap:5px;font-size:12px;overflow-wrap:anywhere}.travel-guide-dialog a{color:#087b70}.travel-guide-japanese{font-size:20px;line-height:1.65;font-weight:550;overflow-wrap:anywhere;margin:9px 0}.travel-guide-caption{font-size:12px;color:#666;margin:6px 0 12px}.travel-guide-dialog [role=status]{font-size:12px;margin-top:5px}.travel-guide-entry button{min-height:44px}.travel-guide-dialog:focus{outline:none}
         @media(prefers-color-scheme:dark){.travel-guide-dialog{background:#222523;color:#eee}.travel-guide-header,.travel-guide-entry{border-color:#49504d}.travel-guide-tools button,.travel-card .travel-guide-tools button,.travel-guide-dialog button,.travel-guide-read{background:#203a30;border-color:#43665a;color:#cce8db}.travel-guide-label,.travel-guide-dialog a{color:#a2ded0}.travel-guide-caption{color:#bbb}}
+        /* Constrain flex children so long URLs cannot enlarge Safari's layout viewport. */
+        #travel-controls{flex-direction:column;align-items:stretch;gap:4px;min-width:0;width:100%}
+        .travel-toolbar{width:100%;min-width:0;max-width:100%}
+        .travel-toolbar>*{max-width:100%}
+        .travel-card{width:100%;max-width:100%;min-width:0}
+        .travel-card>div{flex:1 1 0%;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal}
+        .travel-activity-name,.travel-detail,.daily-overview-text,.daily-overview-watch,.travel-guide-read,.travel-guide-details{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal}
+        .travel-card a{overflow-wrap:anywhere;max-width:100%}
+        #travel-master-guide{display:none;align-self:flex-start;margin:4px 0 6px}
+        #travel-master-guide button{min-height:44px}
       </style>`);
 
     document.body.innerHTML = `
@@ -98,7 +108,7 @@
       <div id="board-controls" style="display:none"><button id="board-tracked" class="active">Tracked Only</button><button id="board-all">All Categories</button></div>
       <div id="travel-controls" style="display:none">
         <div class="travel-toolbar"><label for="travel-tag">List</label><select id="travel-tag"></select><button id="travel-archive-action">Archive trip</button><button id="travel-view-next">Next Up ↓</button><label class="travel-completed-toggle"><input type="checkbox" id="travel-show-completed"> Show completed</label></div>
-        <div id="travel-archive-browser" style="display:none"></div><div id="travel-day-controls" class="travel-toolbar"><button id="travel-day-prev" title="Previous planned day">◀</button><input id="travel-day-date" type="date" aria-label="Scroll to travel date"><button id="travel-day-next" title="Next planned day">▶</button><button id="travel-day-today">Trip today</button></div>
+        <div id="travel-master-guide"></div><div id="travel-archive-browser" style="display:none"></div><div id="travel-day-controls" class="travel-toolbar"><button id="travel-day-prev" title="Previous planned day">◀</button><input id="travel-day-date" type="date" aria-label="Scroll to travel date"><button id="travel-day-next" title="Next planned day">▶</button><button id="travel-day-today">Trip today</button></div>
         
       </div>
        <div id="tasks"></div>
@@ -301,7 +311,18 @@
     render();
   }
   function guideEntries(tag,date,kind,itemId){
-    return travelBackground.filter(x=>x.tag===tag&&x.kind===kind&&(itemId?x.ids.includes(itemId)&&(!x.date||x.date===date):(x.date===date||(kind==='Phrase'&&!x.date))));
+    return travelBackground.filter(x=>x.tag===tag&&x.kind===kind&&(itemId?x.ids.includes(itemId)&&(!x.date||x.date===date):x.date===date));
+  }
+  function masterPhrases(tag){
+    return travelBackground.filter(x=>x.tag===tag&&x.kind==='Phrase').sort((a,b)=>a.date.localeCompare(b.date)||a.order-b.order);
+  }
+  function renderMasterPhrases(tag){
+    const panel=document.getElementById('travel-master-guide');panel.replaceChildren();
+    const phrases=masterPhrases(tag);panel.style.display=phrases.length?'block':'none';if(!phrases.length)return;
+    const tools=guideElement('div','travel-guide-tools');const b=guideElement('button','','🔊 All Japanese phrases ('+phrases.length+')');b.type='button';b.addEventListener('click',()=>openTravelGuide('Phrase','Japanese phrasebook',phrases));tools.appendChild(b);panel.appendChild(tools);
+  }
+  function dayGuideVisible(dayList,showCompleted){
+    return showCompleted||dayList.some(x=>x.status!=='Done'&&x.status!=='Skipped');
   }
   function guideElement(tag,cls,text){
     const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el;
@@ -335,7 +356,9 @@
       const doc=entries.find(x=>/^https?:\/\//i.test(x.doc))?.doc;
       if(doc){const a=guideLink(doc,'Open full Family Field Companion');if(a)body.appendChild(a);}
     }
+    let lastPhraseDate=null;
     for(const x of entries){
+      if(kind==='Phrase'&&heading==='Japanese phrasebook'&&x.date!==lastPhraseDate){lastPhraseDate=x.date;const label=x.date?new Date(x.date+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}):'Everyday essentials';body.appendChild(guideElement('div','travel-guide-label',label));}
       const section=guideElement('section','travel-guide-entry');section.appendChild(guideElement('h3','',x.title));
       if(kind==='Phrase'){
         section.appendChild(guideElement('p','',x.read));const jp=guideElement('p','travel-guide-japanese',x.details);jp.lang='ja';section.appendChild(jp);
@@ -439,6 +462,7 @@
     const picker=document.getElementById('travel-tag');picker.innerHTML='';
     for(const tag of visibleTags){const op=document.createElement('option');op.value=tag;op.textContent=tag+(tripStatus(tag)==='Archived'?' (archived)':'');picker.appendChild(op);}const archiveOption=document.createElement('option');archiveOption.value='__archives__';archiveOption.textContent=`Archived trips (${travelLists.filter(x=>x.status==='Archived').length})…`;picker.appendChild(archiveOption);picker.value=travelTag;
     renderArchiveBrowser();
+    renderMasterPhrases(travelTag);
     const archiveAction=document.getElementById('travel-archive-action');archiveAction.style.display=travelTag?'':'none';archiveAction.textContent=tripStatus(travelTag)==='Archived'?'Restore trip':'Archive trip';
     document.getElementById('travel-show-completed').checked=travelShowCompleted;
     document.getElementById('travel-day-controls').style.display='flex';
@@ -476,8 +500,8 @@
               watch.appendChild(document.createTextNode(daily.watchouts));panel.appendChild(watch);}
             container.appendChild(panel);
           }
-          addTravelGuideTools(container,travelTag,item.date);
           const dayList=list.filter(x=>x.date===item.date);
+          if(dayGuideVisible(dayList,travelShowCompleted))addTravelGuideTools(container,travelTag,item.date);
           const done=dayList.filter(x=>x.status==='Done').length,skipped=dayList.filter(x=>x.status==='Skipped').length;
           const summary=document.createElement('div');summary.className='travel-summary';
           summary.textContent=`${dayList.length} planned · ${done} marked done · ${skipped} skipped · ${Math.max(0,dayList.length-done-skipped)} open`;
@@ -487,7 +511,7 @@
       if(!travelShowCompleted&&(item.status==='Done'||item.status==='Skipped'))continue;
       const state=travelClass(item),card=document.createElement('div');card.id='travel-step-'+item.id;card.className=`travel-card ${state} ${item.status==='Skipped'?'skipped':''}`;
       const cb=document.createElement('input');cb.type='checkbox';cb.checked=item.status==='Done';cb.setAttribute('aria-label','Mark '+item.title+' complete');cb.addEventListener('change',()=>travelStatus(item,cb.checked?'Done':'Upcoming'));card.appendChild(cb);
-      const content=document.createElement('div');content.style.flex='1';
+      const content=document.createElement('div');content.style.flex='1 1 0%';content.style.minWidth='0';
       const time=document.createElement('div');time.className='travel-when';time.textContent=formatTravelDateTime(item);content.appendChild(time);
       const relative=document.createElement('div');relative.className='travel-relative';relative.dataset.travelId=item.id;relative.textContent=relativeTravelTime(item)+(item.startBy&&item.startBy!==item.start?' · Start by '+item.startBy:'')+' · '+item.category;
       if(relative.textContent.includes('overdue')||relative.textContent==='Now')relative.classList.add('urgent');content.appendChild(relative);
@@ -661,3 +685,4 @@
   window.addEventListener('load',boot);
   setInterval(refreshTravelRelativeTimes,60000);
 })();
+
